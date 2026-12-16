@@ -1,0 +1,104 @@
+# Configuração do xtyler
+# Local: ~/.config/xtyler/config.toml  (crie com: xtyler init-config)
+# Depois de editar, recarregue com a ação "reload-config" (padrão: Super+Shift+R)
+# ou rode: xtyler reload-config
+
+[grid]
+# Tamanho da grade usada para redimensionar e posicionar as janelas.
+columns = 6
+rows = 6
+# Quando a janela já está no mínimo (1 célula, ou o menor tamanho que o
+# programa aceita), a próxima redução faz ela ocupar a largura (ou altura) toda.
+cycle = true
+
+[gaps]
+# Espaço, em pixels, entre uma janela e outra.
+inner = 8
+# Espaço entre as janelas e a borda do monitor (vale para os 4 lados)...
+outer = 8
+# ...ou defina cada lado separadamente (opcional):
+# top = 8
+# bottom = 8
+# left = 8
+# right = 8
+
+[screen]
+# true: não cobre o painel do Cinnamon (usa a área de trabalho do gerenciador
+# de janelas). Com mais de um monitor e painéis em posições diferentes, se a
+# área ficar errada, use false e compense o painel com as margens acima.
+use_workarea = true
+
+[autotile]
+# Reorganiza sozinho as janelas da área de trabalho atual quando uma janela
+# abre, fecha, é minimizada ou restaurada. Pode ser ligado/desligado em tempo
+# real com a ação "toggle-autotile".
+#
+# Com o auto-tiling ligado, a janela que você ajusta (reduzir, aumentar,
+# mover) fica onde você colocou e as outras ocupam o espaço que sobra ao lado.
+# Ao ligar, a janela ativa também fica como está. "retile" esquece os ajustes
+# e volta ao layout abaixo.
+#
+# Com o mouse: arrastar uma janela e soltar sobre outra troca as duas de
+# lugar; soltar fora faz ela voltar ao lugar; redimensionar pela borda faz as
+# outras se adaptarem.
+enabled = true
+# "master-stack" | "columns" | "rows" | "grid"
+layout = "master-stack"
+# Largura (em colunas da grade) da janela principal no layout master-stack.
+master_columns = 3
+# Espera (ms) após abrir/fechar uma janela antes de reorganizar.
+delay_ms = 120
+# Janelas que nunca entram no auto-tiling (WM_CLASS, veja com: xprop WM_CLASS).
+exclude = ["Plank", "Conky", "Cinnamon-settings.py"]
+
+[daemon]
+# true: o daemon captura os atalhos de [keybindings] sozinho.
+# false: os atalhos ficam cadastrados no próprio Cinnamon, que chama
+# "xtyler <ação>" (recomendado no Cinnamon: veja
+# scripts/cinnamon-instalar-atalhos.sh, que muda isto automaticamente).
+grab_keys = true
+
+# Grade diferente por monitor (nome como aparece em: xrandr --listmonitors).
+# [monitors."HDMI-1"]
+# columns = 8
+# rows = 6
+
+[keybindings]
+# Ações disponíveis (a seta indica para onde a borda da janela anda):
+#   shrink-left / shrink-right / shrink-up / shrink-down
+#       reduz: a borda oposta anda uma célula na direção da seta
+#       (shrink-left traz a borda direita para a esquerda)
+#   grow-left / grow-right / grow-up / grow-down
+#       aumenta: a borda do lado da seta anda uma célula na direção da seta
+#       (grow-right leva a borda direita para a direita)
+#   move-left / move-right / move-up / move-down
+#       move a janela uma célula, mantendo o tamanho
+#   maximize          ocupa a grade inteira (respeitando as margens)
+#   retile            reorganiza agora as janelas, esquecendo os ajustes manuais
+#   toggle-autotile   liga/desliga o auto-tiling
+#   toggle-float      tira/coloca a janela ativa do auto-tiling
+#   reload-config     relê este arquivo
+#
+# Modificadores: Super, Shift, Ctrl, Alt.
+# Teclas: Left, Right, Up, Down, a-z, 0-9, F1-F12, Return, space, Tab, Home,
+#         End, Page_Up, Page_Down, minus, equal, KP_0-KP_9 ...
+"Super+Left" = "shrink-left"
+"Super+Right" = "shrink-right"
+"Super+Up" = "shrink-up"
+"Super+Down" = "shrink-down"
+
+"Super+Ctrl+Left" = "grow-left"
+"Super+Ctrl+Right" = "grow-right"
+"Super+Ctrl+Up" = "grow-up"
+"Super+Ctrl+Down" = "grow-down"
+
+"Super+Alt+Left" = "move-left"
+"Super+Alt+Right" = "move-right"
+"Super+Alt+Up" = "move-up"
+"Super+Alt+Down" = "move-down"
+
+"Super+Return" = "maximize"
+"Super+t" = "retile"
+"Super+Shift+t" = "toggle-autotile"
+"Super+f" = "toggle-float"
+"Super+Shift+r" = "reload-config"

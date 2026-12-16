@@ -55,6 +55,11 @@ print("[" + ", ".join(repr(i) for i in items) + "]")
 '
 }
 
+# Texto no formato que o gsettings entende: 'texto', com ' e \ protegidos.
+gv_str() {
+    python3 -c 'import sys; print("\x27" + sys.argv[1].replace("\\", "\\\\").replace("\x27", "\\\x27") + "\x27")' "$1"
+}
+
 set_grab_keys() {
     local value="$1" cfg
     cfg="$("$XTYLER" config-path)"
@@ -104,11 +109,11 @@ while IFS=$'\t' read -r accel action; do
     [[ -z "$accel" ]] && continue
     name="xtyler-$action"
     path="$ITEM_PATH/$name/"
-    gsettings set "$ITEM_SCHEMA:$path" name "xtyler $action"
-    gsettings set "$ITEM_SCHEMA:$path" command "\"$XTYLER\" $action"
+    gsettings set "$ITEM_SCHEMA:$path" name "$(gv_str "xtyler $action")"
+    gsettings set "$ITEM_SCHEMA:$path" command "$(gv_str "\"$XTYLER\" $action")"
     # Versões recentes guardam uma lista de teclas; as antigas, um texto.
-    gsettings set "$ITEM_SCHEMA:$path" binding "['$accel']" 2>/dev/null \
-        || gsettings set "$ITEM_SCHEMA:$path" binding "'$accel'"
+    gsettings set "$ITEM_SCHEMA:$path" binding "[$(gv_str "$accel")]" 2>/dev/null \
+        || gsettings set "$ITEM_SCHEMA:$path" binding "$(gv_str "$accel")"
     names+=("$name")
     printf '  %-24s %s\n' "$accel" "$action"
 done < <("$XTYLER" list-bindings)

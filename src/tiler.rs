@@ -4,7 +4,7 @@ use crate::actions::Action;
 use crate::config::{Config, Layout};
 use crate::grid::{self, Grid, Rect, Span};
 use crate::x::{Monitor, Res, X};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use x11rb::protocol::xproto::Window;
 
 pub struct Tiler {
@@ -16,6 +16,11 @@ pub struct Tiler {
     /// escolhida (a mais recente por último). Em cada monitor, a última
     /// ajustada fica onde está e as outras ocupam o espaço que sobra.
     pub pins: Vec<(Window, Span)>,
+    /// Ordem das janelas no layout (a primeira é a principal). Trocar duas
+    /// janelas de lugar troca a posição delas aqui.
+    pub order: Vec<Window>,
+    /// Último lugar em que o auto-tiling colocou cada janela.
+    pub assigned: HashMap<Window, Rect>,
 }
 
 impl Tiler {
@@ -25,6 +30,8 @@ impl Tiler {
             cfg,
             floating: HashSet::new(),
             pins: vec![],
+            order: vec![],
+            assigned: HashMap::new(),
         }
     }
 
@@ -254,16 +261,26 @@ impl Tiler {
         Ok(out)
     }
 
-    pub fn retile(&self) -> Res<()> {
-        let windows = self.tileable_windows()?;
+    pub fn retile(&mut self) -> Res<()> {
+        let mut windows = self.tileable_windows()?;
+        // Ordem combinada (trocas feitas pelo usuário); janelas novas no fim.
+        windows.sort_by_key(|w| self.order.iter().position(|o| o == w).unwrap_or(usize::MAX));
+        self.order = windows.clone();
         debug!("retile: {} janela(s)", windows.len());
         let monitors = self.x.monitors()?;
         let workarea = self.x.workarea()?;
         let mut per_monitor: Vec<Vec<Window>> = vec![vec![]; monitors.len()];
-        let mut geom = std::collections::HashMap::new();
+        // Onde cada janela "mora": o lugar que o auto-tiling deu a ela (não
+        // onde ela está agora, que pode ser no meio de um arraste) ou, para
+        // janelas novas, a posição atual.
+        let mut geom = HashMap::new();
         for w in windows {
-            let Ok(r) = self.x.visible_geometry(w) else {
-                continue;
+            let r = match self.assigned.get(&w) {
+                Some(r) => *r,
+                None => match self.x.visible_geometry(w) {
+                    Ok(r) => r,
+                    Err(_) => continue,
+                },
             };
             per_monitor[self.monitor_for(&monitors, &r)].push(w);
             geom.insert(w, r);
@@ -301,7 +318,86 @@ impl Tiler {
             );
             targets.extend(wins.iter().zip(spans).map(|(w, s)| (*w, g.rect(s))));
         }
+        for &(w, r) in &targets {
+            self.assigned.insert(w, r);
+        }
         self.x.place_many(&targets)
+    }
+
+    /// Troca duas janelas de lugar no auto-tiling.
+    pub fn swap(&mut self, a: Window, b: Window) {
+        for w in [a, b] {
+            if !self.order.contains(&w) {
+                self.order.push(w);
+            }
+        }
+        let ia = self.order.iter().position(|w| *w == a).unwrap();
+        let ib = self.order.iter().position(|w| *w == b).unwrap();
+        self.order.swap(ia, ib);
+        let (ra, rb) = (self.assigned.remove(&a), self.assigned.remove(&b));
+        if let Some(r) = rb {
+            self.assigned.insert(a, r);
+        }
+        if let Some(r) = ra {
+            self.assigned.insert(b, r);
+        }
+        // Quem estava fixado passa o lugar fixo para a outra janela.
+        for (w, _) in self.pins.iter_mut() {
+            if *w == a {
+                *w = b;
+            } else if *w == b {
+                *w = a;
+            }
+        }
+    }
+
+    /// O usuário terminou de arrastar ou redimensionar `win` com o mouse,
+    /// soltando o botão em (`px`, `py`).
+    pub fn handle_drop(&mut self, win: Window, px: i32, py: i32) -> Res<()> {
+        if !self.cfg.autotile.enabled {
+            return Ok(());
+        }
+        let Some(slot) = self.assigned.get(&win).copied() else {
+            return self.retile();
+        };
+        let now = self.x.visible_geometry(win)?;
+        let lim = self.x.size_limits(win);
+        let tol_w = 24.max(lim.inc_w * 3 / 2);
+        let tol_h = 24.max(lim.inc_h * 3 / 2);
+        let exp_w = slot.w.clamp(lim.min_w, lim.max_w.max(lim.min_w));
+        let exp_h = slot.h.clamp(lim.min_h, lim.max_h.max(lim.min_h));
+        let resized = (now.w - exp_w).abs() > tol_w || (now.h - exp_h).abs() > tol_h;
+        let moved = (now.x - slot.x).abs() > 10 || (now.y - slot.y).abs() > 10;
+
+        if resized {
+            // Redimensionada com o mouse: fica do tamanho que o usuário
+            // deixou (alinhado à grade) e as outras se adaptam.
+            let monitors = self.x.monitors()?;
+            let g = self.grid_for(
+                &monitors[self.monitor_for(&monitors, &now)],
+                self.x.workarea()?,
+            );
+            let span = g.snap(&now);
+            debug!("redimensionada com o mouse: {span:?}");
+            self.pin(win, span);
+            return self.retile();
+        }
+        if moved {
+            let target = self
+                .tileable_windows()?
+                .into_iter()
+                .filter(|w| *w != win)
+                .find(|w| self.assigned.get(w).is_some_and(|r| r.contains(px, py)));
+            match target {
+                Some(t) => {
+                    debug!("trocando 0x{win:x} com 0x{t:x}");
+                    self.swap(win, t);
+                }
+                None => debug!("solta fora de outra janela: volta ao lugar"),
+            }
+            return self.retile();
+        }
+        Ok(())
     }
 
     /// Posiciona `others` no espaço ao redor da janela fixada `pin`.

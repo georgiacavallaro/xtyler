@@ -159,7 +159,14 @@ Ficam de fora: diálogos, janelas minimizadas, em tela cheia, fixas em todas as
 áreas de trabalho, as marcadas com `Super+F` e as listadas em
 `autotile.exclude` (pelo `WM_CLASS`, veja com `xprop WM_CLASS`).
 
-Redimensionar uma janela com o mouse não reorganiza as outras; use os atalhos.
+**Com o mouse** (auto-tiling ligado):
+
+- **Arrastar uma janela e soltar sobre outra** troca as duas de lugar; o
+  layout continua igual (útil para trocar a janela principal).
+- **Soltar num lugar vazio**, ou sobre o próprio espaço, faz a janela voltar
+  para o lugar dela no mosaico.
+- **Redimensionar pela borda** funciona como os atalhos: a janela fica do
+  tamanho que você deixou (alinhado à grade) e as outras se adaptam.
 
 ## Problemas comuns
 

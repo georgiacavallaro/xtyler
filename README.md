@@ -230,3 +230,8 @@ Ficam de fora: diálogos, janelas minimizadas, em tela cheia, fixas em todas as
   em múltiplos do tamanho do caractere; pode sobrar alguns pixels.
 - **Diagnóstico**: `XTYLER_DEBUG=1 xtyler daemon` mostra atalhos e comandos
   recebidos.
+
+## Licença
+
+[MIT](LICENSE): pode usar, copiar, modificar e distribuir, desde que o aviso
+de copyright e a licença sejam mantidos.

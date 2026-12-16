@@ -27,6 +27,7 @@ Uso:
   xtyler <ação>            executa uma ação na janela ativa e sai
   xtyler init-config       cria ~/.config/xtyler/config.toml com os padrões
   xtyler info              mostra monitores, área de trabalho e a janela ativa
+  xtyler list-bindings     lista os atalhos no formato do Cinnamon
   xtyler config-path       mostra o caminho do arquivo de configuração
   xtyler help              esta ajuda
 
@@ -67,6 +68,14 @@ fn real_main() -> x::Res<()> {
             if let Some(w) = x.active_window()? {
                 println!("janela ativa: 0x{w:x} {:?}", x.wm_class(w)?);
                 println!("  geometria visível: {:?}", x.visible_geometry(w)?);
+            }
+        }
+        "list-bindings" => {
+            // Usado por scripts/cinnamon-instalar-atalhos.sh: "atalho<TAB>ação".
+            let cfg = Config::load()?;
+            for (combo, action) in &cfg.keybindings {
+                let action = Action::parse(action)?;
+                println!("{}\t{}", keys::to_accel(combo)?, action.name());
             }
         }
         "config-path" => println!("{}", config_path().display()),

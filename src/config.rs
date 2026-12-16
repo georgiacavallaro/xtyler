@@ -16,6 +16,8 @@ pub struct Config {
     pub screen: ScreenConfig,
     #[serde(default)]
     pub autotile: AutotileConfig,
+    #[serde(default)]
+    pub daemon: DaemonConfig,
     /// Sobrescreve a grade por monitor (nome do RandR, ex.: "HDMI-1", "eDP-1").
     #[serde(default)]
     pub monitors: BTreeMap<String, MonitorConfig>,
@@ -91,6 +93,21 @@ pub struct ScreenConfig {
 impl Default for ScreenConfig {
     fn default() -> Self {
         ScreenConfig { use_workarea: true }
+    }
+}
+
+#[derive(Debug, Deserialize, Clone)]
+#[serde(deny_unknown_fields, default)]
+pub struct DaemonConfig {
+    /// O daemon captura os atalhos de [keybindings]. Com false, os atalhos
+    /// ficam cadastrados no Cinnamon (scripts/cinnamon-instalar-atalhos.sh),
+    /// que chama `xtyler <ação>`.
+    pub grab_keys: bool,
+}
+
+impl Default for DaemonConfig {
+    fn default() -> Self {
+        DaemonConfig { grab_keys: true }
     }
 }
 

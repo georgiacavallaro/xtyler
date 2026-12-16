@@ -62,32 +62,39 @@ Depois de editar, recarregue com `Super+Shift+R` ou `xtyler reload-config`.
 
 ## Uso no Cinnamon
 
-O Cinnamon já usa `Super+setas` para o tiling dele. Libere essas teclas primeiro
-(o script guarda um backup e só remove as combinações que conflitam).
-Para ver antes o que seria removido, sem alterar nada:
+No Cinnamon, a tecla Super é especial (abre o menu): o primeiro atalho com
+Super apertado não chega a programas que capturam o teclado por conta própria.
+Por isso, no Cinnamon, o recomendado é cadastrar os atalhos **no próprio
+Cinnamon**, como atalhos personalizados que chamam o xtyler:
 
 ```bash
-scripts/cinnamon-liberar-atalhos.sh --ver
+cargo install --path .
 ```
-
-Para liberar:
 
 ```bash
-scripts/cinnamon-liberar-atalhos.sh
+scripts/cinnamon-instalar-atalhos.sh
 ```
 
-Para desfazer:
+O script:
+
+1. libera as combinações que o Cinnamon já usa (Super+setas etc.), guardando
+   um backup (desfaça com `scripts/cinnamon-liberar-atalhos.sh --restaurar`);
+2. cadastra cada atalho de `[keybindings]` em *Configurações › Teclado ›
+   Atalhos › Atalhos personalizados*;
+3. coloca `daemon.grab_keys = false` na configuração, para o daemon não
+   disputar as teclas.
+
+Rode o script de novo sempre que mudar a seção `[keybindings]`. Para remover
+os atalhos do xtyler do Cinnamon:
 
 ```bash
-scripts/cinnamon-liberar-atalhos.sh --restaurar
+scripts/cinnamon-instalar-atalhos.sh --remover
 ```
 
-Dá para fazer à mão também, em *Configurações do Sistema › Teclado › Atalhos ›
-Janelas › Posicionamento/Lado a lado*.
+### Daemon (para o auto-tiling)
 
-### Opção A — daemon (recomendado)
-
-O daemon captura os atalhos do arquivo de configuração e faz o auto-tiling:
+Os atalhos funcionam sozinhos, mas o auto-tiling precisa do daemon rodando
+(os atalhos repassam os comandos a ele):
 
 ```bash
 xtyler daemon
@@ -99,11 +106,8 @@ Para iniciar junto com a sessão:
 cp contrib/xtyler.desktop ~/.config/autostart/
 ```
 
-### Opção B — atalhos personalizados do Cinnamon
-
-Sem daemon: em *Teclado › Atalhos › Atalhos personalizados*, crie um atalho
-para cada ação, por exemplo `Super+Left` → `xtyler shrink-left`. Nesse modo
-não há auto-tiling automático (mas `xtyler retile` organiza na hora).
+Em outros ambientes (Openbox, Xfce…), o daemon captura os atalhos sozinho
+(`daemon.grab_keys = true`, o padrão); basta rodar `xtyler daemon`.
 
 ## Comandos
 
@@ -160,8 +164,11 @@ Redimensionar uma janela com o mouse não reorganiza as outras; use os atalhos.
 ## Problemas comuns
 
 - **"estes atalhos já são usados por outro programa"**: outro programa
-  (normalmente o Cinnamon) já usa a combinação. Rode o script acima ou troque o
-  atalho no `config.toml`.
+  (normalmente o Cinnamon) já usa a combinação. No Cinnamon, use
+  `scripts/cinnamon-instalar-atalhos.sh`; em outros ambientes, troque o atalho
+  no `config.toml`.
+- **No Cinnamon, o atalho só funciona no segundo toque**: os atalhos estão
+  sendo capturados pelo daemon. Rode `scripts/cinnamon-instalar-atalhos.sh`.
 - **A janela cobre o painel / sobra espaço**: rode `xtyler info` e veja a
   "área de trabalho". Com vários monitores e painéis em lugares diferentes, use
   `use_workarea = false` e compense o painel com `gaps.top`/`gaps.bottom`.

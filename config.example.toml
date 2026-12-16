@@ -47,6 +47,13 @@ delay_ms = 120
 # Janelas que nunca entram no auto-tiling (WM_CLASS, veja com: xprop WM_CLASS).
 exclude = ["Plank", "Conky", "Cinnamon-settings.py"]
 
+[daemon]
+# true: o daemon captura os atalhos de [keybindings] sozinho.
+# false: os atalhos ficam cadastrados no próprio Cinnamon, que chama
+# "xtyler <ação>" (recomendado no Cinnamon: veja
+# scripts/cinnamon-instalar-atalhos.sh, que muda isto automaticamente).
+grab_keys = true
+
 # Grade diferente por monitor (nome como aparece em: xrandr --listmonitors).
 # [monitors."HDMI-1"]
 # columns = 8

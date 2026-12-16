@@ -45,6 +45,71 @@ pub fn parse_combo(s: &str) -> Result<Combo, String> {
     Ok(Combo { mods: bits, keysym })
 }
 
+/// Nome do keysym como o X11/GTK escreve (Left, Return, Page_Up, t, F5...).
+fn keysym_name(sym: u32) -> Option<String> {
+    let named: &[(u32, &str)] = &[
+        (0xff51, "Left"),
+        (0xff52, "Up"),
+        (0xff53, "Right"),
+        (0xff54, "Down"),
+        (0xff0d, "Return"),
+        (0x20, "space"),
+        (0xff09, "Tab"),
+        (0xff1b, "Escape"),
+        (0xff08, "BackSpace"),
+        (0xffff, "Delete"),
+        (0xff63, "Insert"),
+        (0xff50, "Home"),
+        (0xff57, "End"),
+        (0xff55, "Page_Up"),
+        (0xff56, "Page_Down"),
+        (0x2d, "minus"),
+        (0x3d, "equal"),
+        (0x2b, "plus"),
+        (0x2c, "comma"),
+        (0x2e, "period"),
+        (0x2f, "slash"),
+        (0x3b, "semicolon"),
+        (0x27, "apostrophe"),
+        (0x60, "grave"),
+        (0x5c, "backslash"),
+        (0x5b, "bracketleft"),
+        (0x5d, "bracketright"),
+        (0xff8d, "KP_Enter"),
+        (0xffab, "KP_Add"),
+        (0xffad, "KP_Subtract"),
+        (0xffaa, "KP_Multiply"),
+        (0xffaf, "KP_Divide"),
+    ];
+    if let Some((_, n)) = named.iter().find(|(s, _)| *s == sym) {
+        return Some(n.to_string());
+    }
+    match sym {
+        0x30..=0x39 | 0x61..=0x7a => Some(char::from_u32(sym)?.to_string()),
+        0xffbe..=0xffe0 => Some(format!("F{}", sym - 0xffbe + 1)),
+        0xffb0..=0xffb9 => Some(format!("KP_{}", sym - 0xffb0)),
+        _ => None,
+    }
+}
+
+/// Converte "Super+Ctrl+Left" para o formato do Cinnamon/GTK: "<Super><Primary>Left".
+pub fn to_accel(combo: &str) -> Result<String, String> {
+    let c = parse_combo(combo)?;
+    let mut out = String::new();
+    for (bit, name) in [
+        (MOD_SUPER, "<Super>"),
+        (MOD_CTRL, "<Primary>"),
+        (MOD_ALT, "<Alt>"),
+        (MOD_SHIFT, "<Shift>"),
+    ] {
+        if c.mods & bit != 0 {
+            out.push_str(name);
+        }
+    }
+    out.push_str(&keysym_name(c.keysym).ok_or_else(|| format!("tecla sem nome em \"{combo}\""))?);
+    Ok(out)
+}
+
 pub fn keysym_from_name(name: &str) -> Option<u32> {
     let named: &[(&str, u32)] = &[
         ("left", 0xff51),
@@ -136,5 +201,9 @@ mod tests {
         assert_eq!(parse_combo("ctrl+alt+F1").unwrap().keysym, 0xffbe);
         assert!(parse_combo("Hyper+x").is_err());
         assert!(parse_combo("Super+nada").is_err());
+        assert_eq!(to_accel("Super+Ctrl+Left").unwrap(), "<Super><Primary>Left");
+        assert_eq!(to_accel("super+shift+T").unwrap(), "<Super><Shift>t");
+        assert_eq!(to_accel("Super+Enter").unwrap(), "<Super>Return");
+        assert_eq!(to_accel("Alt+F4").unwrap(), "<Alt>F4");
     }
 }

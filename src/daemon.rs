@@ -109,6 +109,10 @@ impl Daemon {
             x11rb::protocol::xproto::ModMask::ANY,
         )?;
         self.bindings.clear();
+        if !self.t.cfg.daemon.grab_keys {
+            debug!("atalhos tratados fora do daemon (daemon.grab_keys = false)");
+            return Ok(());
+        }
         let mut failed = vec![];
         for (combo_text, action_text) in self.t.cfg.keybindings.clone() {
             let action = match Action::parse(&action_text) {

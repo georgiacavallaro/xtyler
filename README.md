@@ -25,13 +25,87 @@ suporte a vários monitores.
 
 ## Instalação
 
-Precisa do Rust (https://rustup.rs). Não há dependências em C.
+### 1. Pré-requisitos
+
+Compilador C (usado pelo Rust para gerar o programa) e `git`:
+
+```bash
+sudo apt install build-essential git curl
+```
+
+Rust (aceite a opção padrão; depois feche e abra o terminal de novo):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+### 2. Baixar e instalar
+
+```bash
+git clone https://github.com/georgiacavallaro/xtyler.git
+```
+
+```bash
+cd xtyler
+```
 
 ```bash
 cargo install --path .
 ```
 
-O binário fica em `~/.cargo/bin/xtyler`.
+O programa fica em `~/.cargo/bin/xtyler`.
+
+### 3. Atalhos de teclado
+
+**No Cinnamon** (Linux Mint), cadastre os atalhos no próprio Cinnamon (veja
+[por quê](#uso-no-cinnamon)):
+
+```bash
+scripts/cinnamon-instalar-atalhos.sh
+```
+
+**Em outros ambientes** (Openbox, Xfce…), não precisa fazer nada: o daemon
+captura os atalhos sozinho.
+
+### 4. Iniciar junto com a sessão
+
+```bash
+mkdir -p ~/.config/autostart && cp contrib/xtyler.desktop ~/.config/autostart/
+```
+
+Na próxima vez que entrar na sessão, o daemon (auto-tiling e, fora do
+Cinnamon, os atalhos) sobe sozinho. Para começar agora, sem sair da sessão:
+
+```bash
+xtyler daemon &
+```
+
+### Atualizar
+
+Dentro da pasta `xtyler`:
+
+```bash
+git pull && cargo install --path .
+```
+
+Depois, reinicie o daemon (ou saia e entre na sessão de novo).
+
+### Desinstalar
+
+```bash
+scripts/cinnamon-instalar-atalhos.sh --remover
+```
+
+```bash
+scripts/cinnamon-liberar-atalhos.sh --restaurar
+```
+
+```bash
+rm -f ~/.config/autostart/xtyler.desktop && cargo uninstall xtyler
+```
+
+Os dois primeiros só são necessários no Cinnamon (devolvem os atalhos
+originais). A configuração fica em `~/.config/xtyler/` (apague se quiser).
 
 ## Configuração
 
@@ -54,7 +128,7 @@ outer = 8    # entre as janelas e a borda do monitor
 # top = 8 / bottom = 8 / left = 8 / right = 8   (por lado, opcional)
 
 [autotile]
-enabled = false
+enabled = true
 layout = "master-stack"   # "columns" | "rows" | "grid"
 ```
 
@@ -64,18 +138,9 @@ Depois de editar, recarregue com `Super+Shift+R` ou `xtyler reload-config`.
 
 No Cinnamon, a tecla Super é especial (abre o menu): o primeiro atalho com
 Super apertado não chega a programas que capturam o teclado por conta própria.
-Por isso, no Cinnamon, o recomendado é cadastrar os atalhos **no próprio
-Cinnamon**, como atalhos personalizados que chamam o xtyler:
-
-```bash
-cargo install --path .
-```
-
-```bash
-scripts/cinnamon-instalar-atalhos.sh
-```
-
-O script:
+Por isso, no Cinnamon, os atalhos ficam cadastrados **no próprio Cinnamon**,
+como atalhos personalizados que chamam o xtyler. O script
+`scripts/cinnamon-instalar-atalhos.sh`:
 
 1. libera as combinações que o Cinnamon já usa (Super+setas etc.), guardando
    um backup (desfaça com `scripts/cinnamon-liberar-atalhos.sh --restaurar`);
@@ -85,29 +150,10 @@ O script:
    disputar as teclas.
 
 Rode o script de novo sempre que mudar a seção `[keybindings]`. Para remover
-os atalhos do xtyler do Cinnamon:
+os atalhos do xtyler do Cinnamon: `scripts/cinnamon-instalar-atalhos.sh --remover`.
 
-```bash
-scripts/cinnamon-instalar-atalhos.sh --remover
-```
-
-### Daemon (para o auto-tiling)
-
-Os atalhos funcionam sozinhos, mas o auto-tiling precisa do daemon rodando
-(os atalhos repassam os comandos a ele):
-
-```bash
-xtyler daemon
-```
-
-Para iniciar junto com a sessão:
-
-```bash
-cp contrib/xtyler.desktop ~/.config/autostart/
-```
-
-Em outros ambientes (Openbox, Xfce…), o daemon captura os atalhos sozinho
-(`daemon.grab_keys = true`, o padrão); basta rodar `xtyler daemon`.
+Os atalhos funcionam mesmo sem o daemon, mas o auto-tiling precisa dele
+rodando (com ele aberto, os atalhos repassam os comandos para ele).
 
 ## Comandos
 
@@ -142,8 +188,9 @@ Com o daemon rodando, os comandos da linha de comando são repassados a ele.
 
 ## Auto-tiling
 
-Com `autotile.enabled = true` (ou `Super+Shift+T`), as janelas normais da área
-de trabalho atual são reorganizadas sempre que uma janela abre, fecha, é
+O auto-tiling já vem ligado (`autotile.enabled = true`; `Super+Shift+T` liga
+e desliga na hora). As janelas normais da área de trabalho atual são
+reorganizadas sempre que uma janela abre, fecha, é
 minimizada/restaurada ou muda de área de trabalho. Cada monitor é organizado
 separadamente.
 

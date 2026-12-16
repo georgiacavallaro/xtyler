@@ -41,7 +41,7 @@ use_workarea = true
 # Com o mouse: arrastar uma janela e soltar sobre outra troca as duas de
 # lugar; soltar fora faz ela voltar ao lugar; redimensionar pela borda faz as
 # outras se adaptarem.
-enabled = false
+enabled = true
 # "master-stack" | "columns" | "rows" | "grid"
 layout = "master-stack"
 # Largura (em colunas da grade) da janela principal no layout master-stack.

@@ -140,7 +140,7 @@ pub struct AutotileConfig {
 impl Default for AutotileConfig {
     fn default() -> Self {
         AutotileConfig {
-            enabled: false,
+            enabled: true,
             layout: Layout::MasterStack,
             master_columns: 3,
             delay_ms: 120,

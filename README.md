@@ -59,7 +59,14 @@ Depois de editar, recarregue com `Super+Shift+R` ou `xtyler reload-config`.
 ## Uso no Cinnamon
 
 O Cinnamon já usa `Super+setas` para o tiling dele. Libere essas teclas primeiro
-(o script guarda um backup e só remove as combinações que conflitam):
+(o script guarda um backup e só remove as combinações que conflitam).
+Para ver antes o que seria removido, sem alterar nada:
+
+```bash
+scripts/cinnamon-liberar-atalhos.sh --ver
+```
+
+Para liberar:
 
 ```bash
 scripts/cinnamon-liberar-atalhos.sh

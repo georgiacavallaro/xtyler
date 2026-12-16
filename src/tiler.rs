@@ -12,6 +12,10 @@ pub struct Tiler {
     pub cfg: Config,
     /// Janelas que o usuário tirou do auto-tiling (toggle-float).
     pub floating: HashSet<Window>,
+    /// Janelas que o usuário ajustou com o auto-tiling ligado, com a região
+    /// escolhida (a mais recente por último). Em cada monitor, a última
+    /// ajustada fica onde está e as outras ocupam o espaço que sobra.
+    pub pins: Vec<(Window, Span)>,
 }
 
 impl Tiler {
@@ -20,6 +24,7 @@ impl Tiler {
             x,
             cfg,
             floating: HashSet::new(),
+            pins: vec![],
         }
     }
 
@@ -65,9 +70,14 @@ impl Tiler {
             Action::Shrink(_) | Action::Grow(_) | Action::Move(_) | Action::Maximize => {
                 self.resize_active(action)?
             }
-            Action::Retile => self.retile()?,
+            Action::Retile => {
+                // Recomeça do zero: esquece os ajustes manuais.
+                self.pins.clear();
+                self.retile()?
+            }
             Action::ToggleAutotile => {
                 self.cfg.autotile.enabled = !self.cfg.autotile.enabled;
+                self.pins.clear();
                 eprintln!(
                     "xtyler: auto-tiling {}",
                     if self.cfg.autotile.enabled {
@@ -77,6 +87,7 @@ impl Tiler {
                     }
                 );
                 if self.cfg.autotile.enabled {
+                    self.pin_active_as_is()?;
                     self.retile()?;
                 }
             }
@@ -84,6 +95,7 @@ impl Tiler {
                 if let Some(w) = self.x.active_window()? {
                     if !self.floating.remove(&w) {
                         self.floating.insert(w);
+                        self.pins.retain(|(p, _)| *p != w);
                     }
                     if self.cfg.autotile.enabled {
                         self.retile()?;
@@ -95,7 +107,43 @@ impl Tiler {
         self.x.flush()
     }
 
-    fn resize_active(&self, action: Action) -> Res<()> {
+    fn pin(&mut self, win: Window, span: Span) {
+        self.pins.retain(|(w, _)| *w != win);
+        self.pins.push((win, span));
+    }
+
+    /// Ao ligar o auto-tiling, a janela ativa fica do jeito que está (a não
+    /// ser que ocupe a tela toda) e as outras se ajeitam ao redor dela.
+    fn pin_active_as_is(&mut self) -> Res<()> {
+        let Some(win) = self.x.active_window()? else {
+            return Ok(());
+        };
+        if !self.tileable_windows()?.contains(&win) || self.x_is_maximized(win) {
+            return Ok(());
+        }
+        let monitors = self.x.monitors()?;
+        let current = self.x.visible_geometry(win)?;
+        let g = self.grid_for(
+            &monitors[self.monitor_for(&monitors, &current)],
+            self.x.workarea()?,
+        );
+        let span = g.snap(&current);
+        if !g.complement(span)[0].is_empty() {
+            self.pin(win, span);
+        }
+        Ok(())
+    }
+
+    fn x_is_maximized(&self, win: Window) -> bool {
+        let a = &self.x.atoms;
+        self.x.wm_state(win).is_ok_and(|st| {
+            st.contains(&a._NET_WM_STATE_FULLSCREEN)
+                || (st.contains(&a._NET_WM_STATE_MAXIMIZED_VERT)
+                    && st.contains(&a._NET_WM_STATE_MAXIMIZED_HORZ))
+        })
+    }
+
+    fn resize_active(&mut self, action: Action) -> Res<()> {
         let Some(win) = self.x.active_window()? else {
             return Ok(());
         };
@@ -104,29 +152,52 @@ impl Tiler {
         }
         let monitors = self.x.monitors()?;
         let current = self.x.visible_geometry(win)?;
-        let mon = &monitors[self.monitor_for(&monitors, &current)];
-        let g = self.grid_for(mon, self.x.workarea()?);
+        let g = self.grid_for(
+            &monitors[self.monitor_for(&monitors, &current)],
+            self.x.workarea()?,
+        );
         let (cols, rows, cycle) = (g.cols, g.rows, self.cfg.grid.cycle);
+        let autotile = self.cfg.autotile.enabled && self.tileable_windows()?.contains(&win);
 
-        let a = &self.x.atoms;
-        let state = self.x.wm_state(win)?;
-        let span = if state.contains(&a._NET_WM_STATE_MAXIMIZED_VERT)
-            && state.contains(&a._NET_WM_STATE_MAXIMIZED_HORZ)
-            || state.contains(&a._NET_WM_STATE_FULLSCREEN)
-        {
-            g.full()
-        } else {
-            g.snap(&current)
+        let pinned = self.pins.iter().find(|(w, _)| *w == win).map(|(_, s)| *s);
+        let span = match pinned {
+            Some(s) if autotile => s,
+            _ if self.x_is_maximized(win) => g.full(),
+            _ => g.snap(&current),
         };
 
         let new = match action {
-            Action::Shrink(d) => grid::shrink(span, d, cols, rows, cycle),
-            Action::Grow(d) => grid::grow(span, d, cols, rows, cycle),
+            Action::Shrink(d) => {
+                // Se a janela já está no mínimo (1 célula, ou o menor tamanho
+                // que o programa aceita), volta a ocupar o eixo inteiro.
+                let lim = self.x.size_limits(win);
+                let fits = |s: Span| {
+                    let r = g.rect(s);
+                    match d {
+                        grid::Dir::Left | grid::Dir::Right => r.w >= lim.min_w,
+                        grid::Dir::Up | grid::Dir::Down => r.h >= lim.min_h,
+                    }
+                };
+                match grid::shrink(span, d) {
+                    Some(n) if fits(n) => n,
+                    _ if cycle => grid::full_axis(span, d, cols, rows),
+                    _ => span,
+                }
+            }
+            Action::Grow(d) => grid::grow(span, d, cols, rows),
             Action::Move(d) => grid::shift(span, d, cols, rows),
             Action::Maximize => g.full(),
             _ => unreachable!(),
         };
-        self.x.place(win, g.rect(new))
+        debug!("{}: {:?} -> {:?}", action.name(), span, new);
+
+        if autotile {
+            // As outras janelas se adaptam ao novo tamanho desta.
+            self.pin(win, new);
+            self.retile()
+        } else {
+            self.x.place(win, g.rect(new))
+        }
     }
 
     /// Janela "normal": não é painel, desktop, diálogo, menu etc.
@@ -189,11 +260,13 @@ impl Tiler {
         let monitors = self.x.monitors()?;
         let workarea = self.x.workarea()?;
         let mut per_monitor: Vec<Vec<Window>> = vec![vec![]; monitors.len()];
+        let mut geom = std::collections::HashMap::new();
         for w in windows {
             let Ok(r) = self.x.visible_geometry(w) else {
                 continue;
             };
             per_monitor[self.monitor_for(&monitors, &r)].push(w);
+            geom.insert(w, r);
         }
         let mut targets = vec![];
         for (mon, wins) in monitors.iter().zip(per_monitor) {
@@ -201,6 +274,24 @@ impl Tiler {
                 continue;
             }
             let g = self.grid_for(mon, workarea);
+            let pinned = self
+                .pins
+                .iter()
+                .rev()
+                .find(|(w, _)| wins.contains(w))
+                .copied();
+            if let Some((pw, ps)) = pinned {
+                // A janela ajustada fica onde o usuário colocou; as outras
+                // dividem a maior faixa livre ao lado dela.
+                targets.push((pw, g.rect(ps)));
+                let others: Vec<Window> = wins.iter().copied().filter(|w| *w != pw).collect();
+                if let Some(placed) = self.fill_around(&g, ps, &others, &geom) {
+                    targets.extend(placed);
+                }
+                // Sem espaço livre (a janela ocupa a tela toda), as outras
+                // ficam como estão, atrás dela.
+                continue;
+            }
             let spans = layout(
                 self.cfg.autotile.layout,
                 wins.len(),
@@ -212,6 +303,78 @@ impl Tiler {
         }
         self.x.place_many(&targets)
     }
+
+    /// Posiciona `others` no espaço ao redor da janela fixada `pin`.
+    /// Testa as duas formas de dividir esse espaço e escolhe a que deixa
+    /// menos buraco; no empate, a que menos mexe nas janelas.
+    fn fill_around(
+        &self,
+        g: &Grid,
+        pin: Span,
+        others: &[Window],
+        geom: &std::collections::HashMap<Window, Rect>,
+    ) -> Option<Vec<(Window, Rect)>> {
+        if others.is_empty() {
+            return None;
+        }
+        let mut plans = vec![];
+        for regions in g.complement(pin) {
+            let slots: Vec<Rect> = g
+                .fill(&regions, others.len())
+                .into_iter()
+                .map(|s| g.rect(s))
+                .collect();
+            if slots.len() < others.len() {
+                continue;
+            }
+            let covered: i64 = slots.iter().map(|r| r.w as i64 * r.h as i64).sum();
+            let placed = assign_least_movement(others, &slots, geom);
+            let unmoved: i64 = placed
+                .iter()
+                .filter_map(|(w, r)| geom.get(w)?.intersect(r))
+                .map(|i| i.w as i64 * i.h as i64)
+                .sum();
+            plans.push((covered, unmoved, placed));
+        }
+        let best = plans.iter().map(|p| p.0).max()?;
+        plans
+            .into_iter()
+            .filter(|p| p.0 * 100 >= best * 98)
+            .max_by_key(|p| p.1)
+            .map(|p| p.2)
+    }
+}
+
+/// Associa cada janela a um lugar, preferindo deixá-las onde já estão
+/// (maior sobreposição primeiro).
+fn assign_least_movement(
+    wins: &[Window],
+    slots: &[Rect],
+    geom: &std::collections::HashMap<Window, Rect>,
+) -> Vec<(Window, Rect)> {
+    let mut pairs = vec![];
+    for (wi, w) in wins.iter().enumerate() {
+        for (si, s) in slots.iter().enumerate() {
+            let ov = geom
+                .get(w)
+                .and_then(|r| r.intersect(s))
+                .map(|i| i.w as i64 * i.h as i64)
+                .unwrap_or(0);
+            pairs.push((ov, wi, si));
+        }
+    }
+    pairs.sort_by_key(|&(ov, wi, si)| (std::cmp::Reverse(ov), wi, si));
+    let mut used_w = vec![false; wins.len()];
+    let mut used_s = vec![false; slots.len()];
+    let mut out = vec![];
+    for (_, wi, si) in pairs {
+        if !used_w[wi] && !used_s[si] {
+            used_w[wi] = true;
+            used_s[si] = true;
+            out.push((wins[wi], slots[si]));
+        }
+    }
+    out
 }
 
 /// Calcula a região de cada uma das `n` janelas.

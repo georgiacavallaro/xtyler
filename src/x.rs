@@ -3,6 +3,7 @@
 use crate::grid::Rect;
 use std::error::Error;
 use x11rb::connection::Connection;
+use x11rb::properties::WmSizeHints;
 use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::{
     AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, PropMode, Window,
@@ -41,6 +42,16 @@ x11rb::atom_manager! {
 pub struct Monitor {
     pub name: String,
     pub rect: Rect,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SizeLimits {
+    pub min_w: i32,
+    pub min_h: i32,
+    pub max_w: i32,
+    pub max_h: i32,
+    pub inc_w: i32,
+    pub inc_h: i32,
 }
 
 /// Bordas (esquerda, direita, topo, baixo).
@@ -219,17 +230,28 @@ impl X {
         Ok(())
     }
 
-    /// Tira a janela de maximizado / tela cheia, se for o caso.
-    fn unmaximize(&self, win: Window) -> Res<()> {
+    fn is_maximized(&self, win: Window) -> bool {
+        let a = &self.atoms;
+        self.wm_state(win).is_ok_and(|st| {
+            st.contains(&a._NET_WM_STATE_FULLSCREEN)
+                || st.contains(&a._NET_WM_STATE_MAXIMIZED_VERT)
+                || st.contains(&a._NET_WM_STATE_MAXIMIZED_HORZ)
+        })
+    }
+
+    /// Tira a janela de maximizado / tela cheia. Devolve true se precisou.
+    fn unmaximize(&self, win: Window) -> Res<bool> {
         let a = &self.atoms;
         let state = self.wm_state(win)?;
         const REMOVE: u32 = 0;
+        let mut changed = false;
         if state.contains(&a._NET_WM_STATE_FULLSCREEN) {
             self.send_root_message(
                 win,
                 a._NET_WM_STATE,
                 [REMOVE, a._NET_WM_STATE_FULLSCREEN, 0, 2, 0],
             )?;
+            changed = true;
         }
         if state.contains(&a._NET_WM_STATE_MAXIMIZED_VERT)
             || state.contains(&a._NET_WM_STATE_MAXIMIZED_HORZ)
@@ -245,8 +267,45 @@ impl X {
                     0,
                 ],
             )?;
+            changed = true;
         }
-        Ok(())
+        Ok(changed)
+    }
+
+    /// Limites de tamanho do retângulo visível da janela: (mínimo, máximo,
+    /// incremento), a partir de WM_NORMAL_HINTS. Terminais, por exemplo, só
+    /// mudam de tamanho em múltiplos do tamanho do caractere.
+    pub fn size_limits(&self, win: Window) -> SizeLimits {
+        let fe = self.extents(win, self.atoms._NET_FRAME_EXTENTS);
+        let gtk = self.extents(win, self.atoms._GTK_FRAME_EXTENTS);
+        let (dw, dh) = (fe.l + fe.r - gtk.l - gtk.r, fe.t + fe.b - gtk.t - gtk.b);
+        let hints = WmSizeHints::get_normal_hints(&self.conn, win)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .flatten();
+        let mut lim = SizeLimits {
+            min_w: 1,
+            min_h: 1,
+            max_w: i32::MAX,
+            max_h: i32::MAX,
+            inc_w: 1,
+            inc_h: 1,
+        };
+        if let Some(h) = hints {
+            if let Some((w, hh)) = h.min_size {
+                lim.min_w = w + dw;
+                lim.min_h = hh + dh;
+            }
+            if let Some((w, hh)) = h.max_size.filter(|&(w, hh)| w > 0 && hh > 0) {
+                lim.max_w = w + dw;
+                lim.max_h = hh + dh;
+            }
+            if let Some((w, hh)) = h.size_increment {
+                lim.inc_w = w.max(1);
+                lim.inc_h = hh.max(1);
+            }
+        }
+        lim
     }
 
     fn request_geometry(&self, win: Window, target: Rect) -> Res<()> {
@@ -274,42 +333,92 @@ impl X {
         )
     }
 
+    /// A geometria atual já é a melhor possível para o alvo, considerando
+    /// tamanho mínimo/máximo e incrementos da janela?
+    fn matches(&self, g: &Rect, t: &Rect, lim: &SizeLimits) -> bool {
+        let ok_size = |actual: i32, target: i32, min: i32, max: i32, inc: i32| {
+            let expected = target.clamp(min, max.max(min));
+            actual <= expected + 1 && actual > expected - inc.max(2) - 1
+        };
+        (g.x - t.x).abs() <= 1
+            && (g.y - t.y).abs() <= 1
+            && ok_size(g.w, t.w, lim.min_w, lim.max_w, lim.inc_w)
+            && ok_size(g.h, t.h, lim.min_h, lim.max_h, lim.inc_h)
+    }
+
+    /// Espera as janelas chegarem ao alvo. Devolve as que não chegaram.
+    fn wait_settle(
+        &self,
+        pending: &[(Window, Rect, SizeLimits)],
+        timeout_ms: u64,
+    ) -> Vec<(Window, Rect, SizeLimits)> {
+        let mut pending = pending.to_vec();
+        let start = std::time::Instant::now();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            pending.retain(|(w, t, lim)| match self.visible_geometry(*w) {
+                Ok(g) => !self.matches(&g, t, lim),
+                Err(_) => false, // a janela fechou
+            });
+            if pending.is_empty() || start.elapsed().as_millis() as u64 >= timeout_ms {
+                return pending;
+            }
+        }
+    }
+
     /// Faz o retângulo *visível* de cada janela ficar igual ao seu alvo.
     ///
-    /// Gerenciadores de janelas diferem na interpretação da posição pedida
-    /// (alguns a aplicam ao quadro, outros à área do cliente), então, depois
-    /// do pedido, a posição real é conferida e corrigida uma vez.
+    /// O gerenciador de janelas pode demorar para tirar uma janela de
+    /// maximizado (e restaurar o tamanho antigo por cima do nosso pedido), e
+    /// gerenciadores diferentes interpretam a posição pedida de jeitos
+    /// diferentes. Por isso o resultado é conferido e o pedido, refeito.
     pub fn place_many(&self, targets: &[(Window, Rect)]) -> Res<()> {
-        for &(win, target) in targets {
-            let _ = self.unmaximize(win);
+        let mut any_unmax = false;
+        for &(win, _) in targets {
+            any_unmax |= self.unmaximize(win).unwrap_or(false);
+        }
+        self.flush()?;
+        if any_unmax {
+            let start = std::time::Instant::now();
+            while targets.iter().any(|&(w, _)| self.is_maximized(w))
+                && start.elapsed().as_millis() < 400
+            {
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            // Dá tempo de o gerenciador aplicar o tamanho "restaurado" antes
+            // de pedirmos o nosso.
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        let mut pending: Vec<(Window, Rect, SizeLimits)> = targets
+            .iter()
+            .map(|&(w, t)| (w, t, self.size_limits(w)))
+            .collect();
+        for &(win, target, _) in &pending {
             let _ = self.request_geometry(win, target);
         }
         self.flush()?;
-        // Espera o gerenciador de janelas aplicar os pedidos.
-        let mut pending: Vec<(Window, Rect)> = targets.to_vec();
-        for _ in 0..10 {
-            std::thread::sleep(std::time::Duration::from_millis(15));
-            pending.retain(|&(w, t)| match self.visible_geometry(w) {
-                Ok(g) => (g.x, g.y) != (t.x, t.y),
-                Err(_) => false,
-            });
+        for attempt in 0..2 {
+            pending = self.wait_settle(&pending, if attempt == 0 { 250 } else { 200 });
             if pending.is_empty() {
                 return Ok(());
             }
-        }
-        for (win, target) in pending {
-            let Ok(g) = self.visible_geometry(win) else {
-                continue;
-            };
-            let (dx, dy) = (g.x - target.x, g.y - target.y);
-            // Só corrige deslocamentos do tamanho de uma decoração; diferenças
-            // maiores são restrições do gerenciador de janelas.
-            if dx.abs() <= 64 && dy.abs() <= 64 {
-                let fixed = Rect::new(target.x - dx, target.y - dy, target.w, target.h);
+            for &(win, target, _) in &pending {
+                let Ok(g) = self.visible_geometry(win) else {
+                    continue;
+                };
+                let (dx, dy) = (g.x - target.x, g.y - target.y);
+                // Desvios do tamanho de uma decoração são corrigidos; os
+                // maiores são restrições do gerenciador de janelas.
+                let fixed = if dx.abs() <= 64 && dy.abs() <= 64 && (dx, dy) != (0, 0) {
+                    Rect::new(target.x - dx, target.y - dy, target.w, target.h)
+                } else {
+                    target
+                };
                 let _ = self.request_geometry(win, fixed);
             }
+            self.flush()?;
         }
-        self.flush()
+        Ok(())
     }
 
     pub fn place(&self, win: Window, target: Rect) -> Res<()> {

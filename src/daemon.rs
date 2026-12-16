@@ -190,6 +190,7 @@ impl Daemon {
         let alive: HashSet<Window> = clients.into_iter().collect();
         self.watched.retain(|w| alive.contains(w));
         self.t.floating.retain(|w| alive.contains(w));
+        self.t.pins.retain(|(w, _)| alive.contains(w));
         Ok(())
     }
 
@@ -212,11 +213,12 @@ impl Daemon {
                 }
                 Err(e) => eprintln!("xtyler: {e}"),
             },
-            Action::Retile | Action::ToggleAutotile | Action::ToggleFloat => {
+            _ => {
                 self.t.run(action)?;
-                self.last_tiled = self.t.tileable_windows()?;
+                if self.t.cfg.autotile.enabled {
+                    self.last_tiled = self.t.tileable_windows()?;
+                }
             }
-            _ => self.t.run(action)?,
         }
         self.t.x.flush()
     }
@@ -278,27 +280,41 @@ impl Daemon {
             }
         );
         loop {
+            // Perder a conexão com o X encerra o daemon; qualquer outro erro
+            // (uma janela que fechou no meio de uma operação, por exemplo)
+            // só é registrado.
             let ev = self.t.x.conn.wait_for_event()?;
-            let mut dirty = self.handle(ev)?;
-            if !dirty {
-                continue;
+            if let Err(e) = self.step(ev) {
+                eprintln!("xtyler: erro: {e}");
             }
-            // Espera um pouco para o gerenciador de janelas terminar de
-            // posicionar a janela nova, juntando eventos em sequência.
-            std::thread::sleep(Duration::from_millis(self.t.cfg.autotile.delay_ms));
-            while let Some(ev) = self.t.x.conn.poll_for_event()? {
-                dirty |= self.handle(ev)?;
-            }
-            self.watch_clients()?;
-            if dirty && self.t.cfg.autotile.enabled {
-                let now = self.t.tileable_windows()?;
-                // Só reorganiza quando o conjunto de janelas muda; maximizar
-                // uma janela à mão, por exemplo, não desfaz nada.
-                if now != self.last_tiled {
-                    self.retile()?;
-                }
-            }
-            self.t.x.flush()?;
         }
+    }
+
+    fn step(&mut self, ev: Event) -> Res<()> {
+        let mut dirty = self.handle(ev)?;
+        if !dirty {
+            return Ok(());
+        }
+        // Espera um pouco para o gerenciador de janelas terminar de
+        // posicionar a janela nova, juntando eventos em sequência.
+        std::thread::sleep(Duration::from_millis(self.t.cfg.autotile.delay_ms));
+        while let Some(ev) = self.t.x.conn.poll_for_event()? {
+            dirty |= self.handle(ev)?;
+        }
+        self.watch_clients()?;
+        if dirty && self.t.cfg.autotile.enabled {
+            let now = self.t.tileable_windows()?;
+            // Só reorganiza quando o conjunto de janelas muda; maximizar
+            // uma janela à mão, por exemplo, não desfaz nada.
+            if now != self.last_tiled {
+                debug!(
+                    "janelas mudaram: {} -> {}",
+                    self.last_tiled.len(),
+                    now.len()
+                );
+                self.retile()?;
+            }
+        }
+        self.t.x.flush()
     }
 }

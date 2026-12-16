@@ -147,52 +147,69 @@ impl Grid {
     }
 }
 
-/// Operações num único eixo. `a`/`b` são o início e o fim da região,
-/// `n` o número de células. "Âncora no início" = esquerda/topo.
-fn shrink_axis(a: f64, b: f64, n: f64, anchor_start: bool, cycle: bool) -> (f64, f64) {
-    let len = b - a;
-    if anchor_start {
-        if a > EPS {
-            // Ainda não está encostada: encosta mantendo o tamanho.
-            (0.0, len)
-        } else if len > 1.0 + EPS {
-            (0.0, b - 1.0)
-        } else if cycle {
-            (0.0, n)
-        } else {
-            (a, b)
-        }
-    } else if b < n - EPS {
-        (n - len, n)
-    } else if len > 1.0 + EPS {
-        (a + 1.0, n)
-    } else if cycle {
-        (0.0, n)
-    } else {
-        (a, b)
+/// Reduzir: a borda *oposta* à seta anda uma célula na direção da seta
+/// (Super+← traz a borda direita para a esquerda). A janela não sai do lugar.
+/// Devolve `None` se a janela já tem só 1 célula nesse eixo.
+pub fn shrink(s: Span, dir: Dir) -> Option<Span> {
+    let can = |a: f64, b: f64| b - a > 1.0 + EPS;
+    match dir {
+        Dir::Left if can(s.c0, s.c1) => Some(Span {
+            c1: s.c1 - 1.0,
+            ..s
+        }),
+        Dir::Right if can(s.c0, s.c1) => Some(Span {
+            c0: s.c0 + 1.0,
+            ..s
+        }),
+        Dir::Up if can(s.r0, s.r1) => Some(Span {
+            r1: s.r1 - 1.0,
+            ..s
+        }),
+        Dir::Down if can(s.r0, s.r1) => Some(Span {
+            r0: s.r0 + 1.0,
+            ..s
+        }),
+        _ => None,
     }
 }
 
-fn grow_axis(a: f64, b: f64, n: f64, anchor_start: bool, cycle: bool) -> (f64, f64) {
-    let len = b - a;
-    if anchor_start {
-        if a > EPS {
-            (0.0, len)
-        } else if b < n - EPS {
-            (0.0, b + 1.0)
-        } else if cycle {
-            (0.0, 1.0)
-        } else {
-            (a, b)
-        }
-    } else if b < n - EPS {
-        (n - len, n)
-    } else if a > EPS {
-        (a - 1.0, n)
-    } else if cycle {
-        (n - 1.0, n)
-    } else {
-        (a, b)
+/// Aumentar: a borda *do lado* da seta anda uma célula na direção da seta
+/// (Super+Ctrl+→ leva a borda direita para a direita).
+pub fn grow(s: Span, dir: Dir, cols: u32, rows: u32) -> Span {
+    let (c, r) = (cols as f64, rows as f64);
+    match dir {
+        Dir::Left => Span {
+            c0: (s.c0 - 1.0).max(0.0),
+            ..s
+        },
+        Dir::Right => Span {
+            c1: (s.c1 + 1.0).min(c),
+            ..s
+        },
+        Dir::Up => Span {
+            r0: (s.r0 - 1.0).max(0.0),
+            ..s
+        },
+        Dir::Down => Span {
+            r1: (s.r1 + 1.0).min(r),
+            ..s
+        },
+    }
+}
+
+/// Ocupa o eixo inteiro da direção (largura toda para ←/→, altura toda para ↑/↓).
+pub fn full_axis(s: Span, dir: Dir, cols: u32, rows: u32) -> Span {
+    match dir {
+        Dir::Left | Dir::Right => Span {
+            c0: 0.0,
+            c1: cols as f64,
+            ..s
+        },
+        Dir::Up | Dir::Down => Span {
+            r0: 0.0,
+            r1: rows as f64,
+            ..s
+        },
     }
 }
 
@@ -203,52 +220,6 @@ fn move_axis(a: f64, b: f64, n: f64, forward: bool) -> (f64, f64) {
     } else {
         let d = 1.0f64.min(a);
         (a - d, b - d)
-    }
-}
-
-/// Super+seta: a janela fica presa no lado `dir` e perde uma célula do lado oposto.
-pub fn shrink(s: Span, dir: Dir, cols: u32, rows: u32, cycle: bool) -> Span {
-    let (c, r) = (cols as f64, rows as f64);
-    match dir {
-        Dir::Left => {
-            let (c0, c1) = shrink_axis(s.c0, s.c1, c, true, cycle);
-            Span { c0, c1, ..s }
-        }
-        Dir::Right => {
-            let (c0, c1) = shrink_axis(s.c0, s.c1, c, false, cycle);
-            Span { c0, c1, ..s }
-        }
-        Dir::Up => {
-            let (r0, r1) = shrink_axis(s.r0, s.r1, r, true, cycle);
-            Span { r0, r1, ..s }
-        }
-        Dir::Down => {
-            let (r0, r1) = shrink_axis(s.r0, s.r1, r, false, cycle);
-            Span { r0, r1, ..s }
-        }
-    }
-}
-
-/// O inverso: a janela fica presa no lado `dir` e ganha uma célula do lado oposto.
-pub fn grow(s: Span, dir: Dir, cols: u32, rows: u32, cycle: bool) -> Span {
-    let (c, r) = (cols as f64, rows as f64);
-    match dir {
-        Dir::Left => {
-            let (c0, c1) = grow_axis(s.c0, s.c1, c, true, cycle);
-            Span { c0, c1, ..s }
-        }
-        Dir::Right => {
-            let (c0, c1) = grow_axis(s.c0, s.c1, c, false, cycle);
-            Span { c0, c1, ..s }
-        }
-        Dir::Up => {
-            let (r0, r1) = grow_axis(s.r0, s.r1, r, true, cycle);
-            Span { r0, r1, ..s }
-        }
-        Dir::Down => {
-            let (r0, r1) = grow_axis(s.r0, s.r1, r, false, cycle);
-            Span { r0, r1, ..s }
-        }
     }
 }
 
@@ -271,6 +242,82 @@ pub fn shift(s: Span, dir: Dir, cols: u32, rows: u32) -> Span {
         Dir::Down => {
             let (r0, r1) = move_axis(s.r0, s.r1, r, true);
             Span { r0, r1, ..s }
+        }
+    }
+}
+
+impl Grid {
+    /// O espaço livre ao redor de `pin`, dividido em retângulos de duas
+    /// formas: com as faixas laterais na altura toda (e as de cima/baixo só
+    /// na largura de `pin`) ou com as de cima/baixo na largura toda.
+    pub fn complement(&self, pin: Span) -> [Vec<Span>; 2] {
+        let (c, r) = (self.cols as f64, self.rows as f64);
+        let keep = |v: [Span; 4]| -> Vec<Span> {
+            v.into_iter()
+                .filter(|s| s.c1 - s.c0 > EPS && s.r1 - s.r0 > EPS)
+                .collect()
+        };
+        let vertical = keep([
+            Span::new(0.0, pin.c0, 0.0, r),
+            Span::new(pin.c1, c, 0.0, r),
+            Span::new(pin.c0, pin.c1, 0.0, pin.r0),
+            Span::new(pin.c0, pin.c1, pin.r1, r),
+        ]);
+        let horizontal = keep([
+            Span::new(0.0, c, 0.0, pin.r0),
+            Span::new(0.0, c, pin.r1, r),
+            Span::new(0.0, pin.c0, pin.r0, pin.r1),
+            Span::new(pin.c1, c, pin.r0, pin.r1),
+        ]);
+        [vertical, horizontal]
+    }
+
+    pub fn area(&self, s: Span) -> i64 {
+        let px = self.rect(s);
+        px.w as i64 * px.h as i64
+    }
+
+    /// Distribui `n` janelas nos retângulos de `regions`: usa os maiores
+    /// (no máximo `n`) e dá mais janelas aos maiores. Devolve as posições.
+    pub fn fill(&self, regions: &[Span], n: usize) -> Vec<Span> {
+        let mut regions = regions.to_vec();
+        regions.sort_by_key(|s| std::cmp::Reverse(self.area(*s)));
+        regions.truncate(n);
+        if regions.is_empty() {
+            return vec![];
+        }
+        let mut counts = vec![1usize; regions.len()];
+        for _ in regions.len()..n {
+            // Próxima janela vai para a região com mais área por janela.
+            let i = (0..regions.len())
+                .max_by(|&a, &b| {
+                    let fa = self.area(regions[a]) as f64 / counts[a] as f64;
+                    let fb = self.area(regions[b]) as f64 / counts[b] as f64;
+                    fa.total_cmp(&fb)
+                })
+                .unwrap();
+            counts[i] += 1;
+        }
+        regions
+            .iter()
+            .zip(counts)
+            .flat_map(|(r, k)| self.split_region(*r, k))
+            .collect()
+    }
+
+    /// Divide uma região em `n` partes ao longo do seu lado mais comprido.
+    pub fn split_region(&self, region: Span, n: usize) -> Vec<Span> {
+        let px = self.rect(region);
+        if px.w >= px.h {
+            split(region.c0, region.c1, n)
+                .into_iter()
+                .map(|(a, b)| Span::new(a, b, region.r0, region.r1))
+                .collect()
+        } else {
+            split(region.r0, region.r1, n)
+                .into_iter()
+                .map(|(a, b)| Span::new(region.c0, region.c1, a, b))
+                .collect()
         }
     }
 }
@@ -317,60 +364,57 @@ mod tests {
     }
 
     #[test]
-    fn shrink_left_from_full() {
-        let s = grid().full();
-        let s = shrink(s, Dir::Left, 6, 6, true);
-        assert_eq!(s, Span::new(0.0, 5.0, 0.0, 6.0));
-        let s = shrink(s, Dir::Left, 6, 6, true);
-        assert_eq!(s, Span::new(0.0, 4.0, 0.0, 6.0));
+    fn shrink_keeps_window_in_place() {
+        // Janela no meio: colunas 1..5, linhas 1..5.
+        let s = Span::new(1.0, 5.0, 1.0, 5.0);
+        assert_eq!(shrink(s, Dir::Left), Some(Span::new(1.0, 4.0, 1.0, 5.0)));
+        assert_eq!(shrink(s, Dir::Right), Some(Span::new(2.0, 5.0, 1.0, 5.0)));
+        assert_eq!(shrink(s, Dir::Up), Some(Span::new(1.0, 5.0, 1.0, 4.0)));
+        assert_eq!(shrink(s, Dir::Down), Some(Span::new(1.0, 5.0, 2.0, 5.0)));
     }
 
     #[test]
-    fn shrink_cycles_back_to_full() {
-        let s = Span::new(0.0, 1.0, 0.0, 6.0);
-        assert_eq!(
-            shrink(s, Dir::Left, 6, 6, true),
-            Span::new(0.0, 6.0, 0.0, 6.0)
-        );
-        assert_eq!(shrink(s, Dir::Left, 6, 6, false), s);
+    fn shrink_stops_at_one_cell() {
+        let s = Span::new(2.0, 3.0, 0.0, 6.0);
+        assert_eq!(shrink(s, Dir::Left), None);
+        assert_eq!(shrink(s, Dir::Right), None);
+        assert_eq!(full_axis(s, Dir::Left, 6, 6), Span::new(0.0, 6.0, 0.0, 6.0));
     }
 
     #[test]
-    fn shrink_right_anchors_right() {
-        let s = Span::new(0.0, 3.0, 0.0, 6.0);
-        // Primeiro encosta à direita mantendo a largura...
-        let s = shrink(s, Dir::Right, 6, 6, true);
-        assert_eq!(s, Span::new(3.0, 6.0, 0.0, 6.0));
-        // ...depois encolhe da esquerda para a direita.
-        let s = shrink(s, Dir::Right, 6, 6, true);
-        assert_eq!(s, Span::new(4.0, 6.0, 0.0, 6.0));
+    fn grow_moves_edge_towards_arrow() {
+        let s = Span::new(2.0, 4.0, 2.0, 4.0);
+        assert_eq!(grow(s, Dir::Left, 6, 6), Span::new(1.0, 4.0, 2.0, 4.0));
+        assert_eq!(grow(s, Dir::Right, 6, 6), Span::new(2.0, 5.0, 2.0, 4.0));
+        assert_eq!(grow(s, Dir::Up, 6, 6), Span::new(2.0, 4.0, 1.0, 4.0));
+        assert_eq!(grow(s, Dir::Down, 6, 6), Span::new(2.0, 4.0, 2.0, 5.0));
+        let edge = Span::new(0.0, 6.0, 0.0, 6.0);
+        assert_eq!(grow(edge, Dir::Left, 6, 6), edge);
     }
 
     #[test]
-    fn shrink_up_and_down_keep_columns() {
-        let s = Span::new(0.0, 3.0, 0.0, 6.0);
-        let s = shrink(s, Dir::Up, 6, 6, true);
-        assert_eq!(s, Span::new(0.0, 3.0, 0.0, 5.0));
-        let s = shrink(s, Dir::Down, 6, 6, true);
-        assert_eq!(s, Span::new(0.0, 3.0, 1.0, 6.0));
-        let s = shrink(s, Dir::Down, 6, 6, true);
-        assert_eq!(s, Span::new(0.0, 3.0, 2.0, 6.0));
-    }
-
-    #[test]
-    fn grow_and_shift() {
-        let s = Span::new(0.0, 2.0, 0.0, 6.0);
-        assert_eq!(
-            grow(s, Dir::Left, 6, 6, true),
-            Span::new(0.0, 3.0, 0.0, 6.0)
-        );
+    fn shift_moves_one_cell() {
         let s = Span::new(4.0, 6.0, 0.0, 6.0);
-        assert_eq!(
-            grow(s, Dir::Right, 6, 6, true),
-            Span::new(3.0, 6.0, 0.0, 6.0)
-        );
         assert_eq!(shift(s, Dir::Right, 6, 6), s);
         assert_eq!(shift(s, Dir::Left, 6, 6), Span::new(3.0, 5.0, 0.0, 6.0));
+    }
+
+    #[test]
+    fn complement_and_fill() {
+        let g = grid();
+        // Janela no canto inferior direito, colunas 3..5, linhas 3..6.
+        let pin = Span::new(3.0, 5.0, 3.0, 6.0);
+        let [v, h] = g.complement(pin);
+        assert_eq!(v.len(), 3); // esquerda, direita, acima
+        assert_eq!(h.len(), 3); // acima, esquerda, direita
+        // Com 3 janelas, todo o espaço livre é ocupado.
+        let placed = g.fill(&v, 3);
+        assert_eq!(placed.len(), 3);
+        let cells: f64 = placed.iter().map(|s| (s.c1 - s.c0) * (s.r1 - s.r0)).sum();
+        assert_eq!(cells, 36.0 - 6.0);
+        // Com 5 janelas, as regiões maiores recebem mais janelas.
+        assert_eq!(g.fill(&v, 5).len(), 5);
+        assert!(g.complement(g.full())[0].is_empty());
     }
 
     #[test]

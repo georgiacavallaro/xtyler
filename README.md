@@ -4,20 +4,24 @@ Tiling em grade para X11, escrito em Rust. Feito para o Linux Mint Cinnamon
 (Muffin), mas funciona com qualquer gerenciador de janelas compatível com EWMH
 (Openbox, Xfwm, Marco, KWin no X11…).
 
-- **Super+←**: a janela fica presa na **esquerda** e perde uma coluna da direita.
-- **Super+→**: a janela fica presa na **direita** e perde uma coluna da esquerda.
-- **Super+↑**: a janela fica presa em **cima** e perde uma linha de baixo.
-- **Super+↓**: a janela fica presa em **baixo** e perde uma linha de cima.
+A seta indica para onde a borda da janela anda; a janela não precisa estar
+encostada em nada:
 
-Os eixos são independentes, então dá para combinar: `Super+←` duas vezes e
-depois `Super+↑` três vezes deixa a janela no canto superior esquerdo com
-4×3 células numa grade 6×6. Quando a janela chega a 1 célula, a próxima
-redução volta ao tamanho total (opção `cycle`). Se a janela ainda não estiver
-encostada no lado pedido, o primeiro toque só a encosta, mantendo o tamanho.
+- **Super+←**: reduz, trazendo a borda **direita** uma coluna para a esquerda.
+- **Super+→**: reduz, levando a borda **esquerda** uma coluna para a direita.
+- **Super+↑**: reduz, subindo a borda **de baixo** uma linha.
+- **Super+↓**: reduz, descendo a borda **de cima** uma linha.
+- **Super+Ctrl+setas**: aumenta, levando a borda do lado da seta uma célula
+  naquela direção (Super+Ctrl+→ leva a borda direita para a direita).
+- **Super+Alt+setas**: move a janela uma célula.
 
-Também tem: crescer (`grow-*`), mover uma célula (`move-*`), maximizar na
-grade, **auto-tiling** (master-stack, colunas, linhas ou grade), margens entre
-janelas e na borda do monitor, grade por monitor e suporte a vários monitores.
+Quando a janela já está no mínimo (1 célula, ou o menor tamanho que o programa
+aceita — navegadores, por exemplo, não ficam muito estreitos), a próxima
+redução faz ela ocupar a largura (ou a altura) toda (opção `cycle`).
+
+Também tem: maximizar na grade, **auto-tiling** (master-stack, colunas, linhas
+ou grade), margens entre janelas e na borda do monitor, grade por monitor e
+suporte a vários monitores.
 
 ## Instalação
 
@@ -105,8 +109,8 @@ não há auto-tiling automático (mas `xtyler retile` organiza na hora).
 
 ```
 xtyler daemon                       atalhos + auto-tiling
-xtyler shrink-left|right|up|down    presa no lado indicado, perde uma célula
-xtyler grow-left|right|up|down      presa no lado indicado, ganha uma célula
+xtyler shrink-left|right|up|down    reduz uma célula (a borda oposta anda na direção)
+xtyler grow-left|right|up|down      aumenta uma célula (a borda do lado anda na direção)
 xtyler move-left|right|up|down      move uma célula
 xtyler maximize                     ocupa a grade inteira
 xtyler retile                       organiza as janelas da área de trabalho atual
@@ -123,11 +127,11 @@ Com o daemon rodando, os comandos da linha de comando são repassados a ele.
 
 | Atalho | Ação |
 |---|---|
-| Super+←/→/↑/↓ | shrink (reduz, preso no lado da seta) |
-| Super+Alt+←/→/↑/↓ | grow (aumenta, preso no lado da seta) |
-| Super+Ctrl+←/→/↑/↓ | move uma célula |
+| Super+←/→/↑/↓ | reduz (a borda oposta anda na direção da seta) |
+| Super+Ctrl+←/→/↑/↓ | aumenta (a borda do lado da seta anda na direção da seta) |
+| Super+Alt+←/→/↑/↓ | move uma célula |
 | Super+Enter | maximiza na grade |
-| Super+T | reorganiza agora (retile) |
+| Super+T | reorganiza do zero, esquecendo os ajustes manuais (retile) |
 | Super+Shift+T | liga/desliga auto-tiling |
 | Super+F | tira/põe a janela ativa do auto-tiling |
 | Super+Shift+R | recarrega a configuração |
@@ -137,12 +141,21 @@ Com o daemon rodando, os comandos da linha de comando são repassados a ele.
 Com `autotile.enabled = true` (ou `Super+Shift+T`), as janelas normais da área
 de trabalho atual são reorganizadas sempre que uma janela abre, fecha, é
 minimizada/restaurada ou muda de área de trabalho. Cada monitor é organizado
-separadamente. Ficam de fora: diálogos, janelas minimizadas, em tela cheia,
-fixas em todas as áreas de trabalho, as marcadas com `Super+F` e as listadas
-em `autotile.exclude` (pelo `WM_CLASS`, veja com `xprop WM_CLASS`).
+separadamente.
 
-Maximizar ou redimensionar uma janela à mão não dispara reorganização; só
-mudanças no conjunto de janelas.
+**Ajustes manuais são respeitados.** A janela que você reduz, aumenta ou move
+fica onde você colocou, e as outras se redistribuem no espaço que sobra em
+volta dela, a cada ajuste. Ao ligar o auto-tiling, a janela ativa também fica
+como está (a não ser que ocupe a tela toda). Se houver menos janelas do que
+"pedaços" de espaço livre (por exemplo, uma janela no meio da tela e só mais
+uma aberta), sobra o menor espaço vazio possível. `Super+T` esquece os ajustes
+e volta ao layout configurado (`master-stack`, `columns`, `rows` ou `grid`).
+
+Ficam de fora: diálogos, janelas minimizadas, em tela cheia, fixas em todas as
+áreas de trabalho, as marcadas com `Super+F` e as listadas em
+`autotile.exclude` (pelo `WM_CLASS`, veja com `xprop WM_CLASS`).
+
+Redimensionar uma janela com o mouse não reorganiza as outras; use os atalhos.
 
 ## Problemas comuns
 

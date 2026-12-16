@@ -42,8 +42,8 @@ arrows = ["Left", "Right", "Up", "Down"]
 wanted = set()
 for a in arrows:
     wanted.add(norm(f"<Super>{a}"))            # shrink-*
-    wanted.add(norm(f"<Super><Alt>{a}"))       # grow-*
-    wanted.add(norm(f"<Super><Control>{a}"))   # move-*
+    wanted.add(norm(f"<Super><Control>{a}"))   # grow-*
+    wanted.add(norm(f"<Super><Alt>{a}"))       # move-*
 for b in ["<Super>Return", "<Super>t", "<Super><Shift>t", "<Super>f", "<Super><Shift>r"]:
     wanted.add(norm(b))
 

@@ -7,7 +7,8 @@
 # Tamanho da grade usada para redimensionar e posicionar as janelas.
 columns = 6
 rows = 6
-# Quando a janela já tem 1 célula, a próxima redução volta ao tamanho total.
+# Quando a janela já está no mínimo (1 célula, ou o menor tamanho que o
+# programa aceita), a próxima redução faz ela ocupar a largura (ou altura) toda.
 cycle = true
 
 [gaps]
@@ -31,6 +32,11 @@ use_workarea = true
 # Reorganiza sozinho as janelas da área de trabalho atual quando uma janela
 # abre, fecha, é minimizada ou restaurada. Pode ser ligado/desligado em tempo
 # real com a ação "toggle-autotile".
+#
+# Com o auto-tiling ligado, a janela que você ajusta (reduzir, aumentar,
+# mover) fica onde você colocou e as outras ocupam o espaço que sobra ao lado.
+# Ao ligar, a janela ativa também fica como está. "retile" esquece os ajustes
+# e volta ao layout abaixo.
 enabled = false
 # "master-stack" | "columns" | "rows" | "grid"
 layout = "master-stack"
@@ -47,15 +53,17 @@ exclude = ["Plank", "Conky", "Cinnamon-settings.py"]
 # rows = 6
 
 [keybindings]
-# Ações disponíveis:
+# Ações disponíveis (a seta indica para onde a borda da janela anda):
 #   shrink-left / shrink-right / shrink-up / shrink-down
-#       a janela fica presa no lado indicado e perde uma célula do lado oposto
+#       reduz: a borda oposta anda uma célula na direção da seta
+#       (shrink-left traz a borda direita para a esquerda)
 #   grow-left / grow-right / grow-up / grow-down
-#       a janela fica presa no lado indicado e ganha uma célula do lado oposto
+#       aumenta: a borda do lado da seta anda uma célula na direção da seta
+#       (grow-right leva a borda direita para a direita)
 #   move-left / move-right / move-up / move-down
 #       move a janela uma célula, mantendo o tamanho
 #   maximize          ocupa a grade inteira (respeitando as margens)
-#   retile            reorganiza agora as janelas (auto-tiling uma vez)
+#   retile            reorganiza agora as janelas, esquecendo os ajustes manuais
 #   toggle-autotile   liga/desliga o auto-tiling
 #   toggle-float      tira/coloca a janela ativa do auto-tiling
 #   reload-config     relê este arquivo
@@ -68,15 +76,15 @@ exclude = ["Plank", "Conky", "Cinnamon-settings.py"]
 "Super+Up" = "shrink-up"
 "Super+Down" = "shrink-down"
 
-"Super+Alt+Left" = "grow-left"
-"Super+Alt+Right" = "grow-right"
-"Super+Alt+Up" = "grow-up"
-"Super+Alt+Down" = "grow-down"
+"Super+Ctrl+Left" = "grow-left"
+"Super+Ctrl+Right" = "grow-right"
+"Super+Ctrl+Up" = "grow-up"
+"Super+Ctrl+Down" = "grow-down"
 
-"Super+Ctrl+Left" = "move-left"
-"Super+Ctrl+Right" = "move-right"
-"Super+Ctrl+Up" = "move-up"
-"Super+Ctrl+Down" = "move-down"
+"Super+Alt+Left" = "move-left"
+"Super+Alt+Right" = "move-right"
+"Super+Alt+Up" = "move-up"
+"Super+Alt+Down" = "move-down"
 
 "Super+Return" = "maximize"
 "Super+t" = "retile"

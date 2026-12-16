@@ -85,13 +85,14 @@ impl Tiler {
             Action::ToggleAutotile => {
                 self.cfg.autotile.enabled = !self.cfg.autotile.enabled;
                 self.pins.clear();
-                let state = if self.cfg.autotile.enabled {
-                    "ligado"
-                } else {
-                    "desligado"
-                };
-                eprintln!("xtyler: auto-tiling {state}");
-                notify(&format!("Auto-tiling {state}"));
+                eprintln!(
+                    "xtyler: auto-tiling {}",
+                    if self.cfg.autotile.enabled {
+                        "ligado"
+                    } else {
+                        "desligado"
+                    }
+                );
                 if self.cfg.autotile.enabled {
                     self.pin_active_as_is()?;
                     self.retile()?;
@@ -437,19 +438,6 @@ impl Tiler {
             .filter(|p| p.0 * 100 >= best * 98)
             .max_by_key(|p| p.1)
             .map(|p| p.2)
-    }
-}
-
-/// Mostra uma notificação na área de trabalho (se o notify-send existir).
-fn notify(text: &str) {
-    let child = std::process::Command::new("notify-send")
-        .args(["-a", "xtyler", "-t", "1500", "xtyler", text])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-    // Espera o processo terminar em segundo plano (não deixa processo zumbi).
-    if let Ok(mut c) = child {
-        std::thread::spawn(move || c.wait());
     }
 }
 

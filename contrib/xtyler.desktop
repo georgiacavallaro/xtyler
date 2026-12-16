@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=xtyler
-Comment=Tiling em grade para X11
-Exec=sh -c 'exec "$HOME/.cargo/bin/xtyler" daemon'
-X-GNOME-Autostart-enabled=true
-NoDisplay=true

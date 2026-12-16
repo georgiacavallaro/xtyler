@@ -12,6 +12,7 @@ mod config;
 mod daemon;
 mod grid;
 mod keys;
+mod service;
 mod tiler;
 mod x;
 
@@ -23,7 +24,13 @@ const USAGE: &str = "\
 xtyler - tiling em grade para X11 (Linux Mint Cinnamon e outros)
 
 Uso:
-  xtyler daemon            roda em segundo plano: atalhos de teclado + auto-tiling
+  xtyler start             inicia o daemon em segundo plano (atalhos + auto-tiling)
+  xtyler stop              encerra o daemon
+  xtyler restart           reinicia o daemon (por exemplo, depois de atualizar)
+  xtyler status            mostra se o daemon está rodando
+  xtyler autostart         inicia o daemon junto com a sessão
+  xtyler autostart --remover   deixa de iniciar junto com a sessão
+  xtyler daemon            roda o daemon neste terminal (para ver o log)
   xtyler <ação>            executa uma ação na janela ativa e sai
   xtyler init-config       cria ~/.config/xtyler/config.toml com os padrões
   xtyler info              mostra monitores, área de trabalho e a janela ativa
@@ -31,9 +38,9 @@ Uso:
   xtyler config-path       mostra o caminho do arquivo de configuração
   xtyler help              esta ajuda
 
-Ações:
-  shrink-left|right|up|down   presa no lado indicado, perde uma célula
-  grow-left|right|up|down     presa no lado indicado, ganha uma célula
+Ações (a seta indica para onde a borda da janela anda):
+  shrink-left|right|up|down   reduz uma célula (a borda oposta anda na direção)
+  grow-left|right|up|down     aumenta uma célula (a borda do lado anda na direção)
   move-left|right|up|down     move uma célula
   maximize                    ocupa a grade inteira
   retile                      organiza as janelas da área de trabalho atual
@@ -87,6 +94,23 @@ fn real_main() -> x::Res<()> {
             std::fs::create_dir_all(path.parent().unwrap())?;
             std::fs::write(&path, DEFAULT_CONFIG)?;
             println!("criado {}", path.display());
+        }
+        "start" => service::start(&x::X::connect()?)?,
+        "stop" => {
+            service::stop(&x::X::connect()?)?;
+        }
+        "restart" => {
+            let x = x::X::connect()?;
+            service::stop(&x)?;
+            service::start(&x)?;
+        }
+        "status" => service::status(&x::X::connect()?),
+        "autostart" => {
+            let remove = matches!(
+                args.get(1).map(String::as_str),
+                Some("--remover" | "--remove")
+            );
+            service::autostart(remove)?;
         }
         "daemon" => {
             let cfg = Config::load()?;

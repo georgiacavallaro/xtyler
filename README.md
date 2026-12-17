@@ -23,6 +23,20 @@ Também tem: maximizar na grade, **auto-tiling** (master-stack, colunas, linhas
 ou grade), margens entre janelas e na borda do monitor, grade por monitor e
 suporte a vários monitores.
 
+## Veja funcionando
+
+**Reduzir, aumentar e mover com o teclado** (grade 8x8, margens de 10 px):
+
+![Super+setas reduzem, Super+Ctrl+setas aumentam, Super+Alt+setas movem](docs/redimensionar.gif)
+
+**Auto-tiling**: as janelas se reorganizam sozinhas ao abrir, fechar ou minimizar:
+
+![Auto-tiling ao abrir, fechar e minimizar janelas](docs/autotiling.gif)
+
+**Arrastar com o mouse**: solte uma janela sobre outra e as duas trocam de lugar:
+
+![Arrastar uma janela sobre outra troca as duas de lugar](docs/arrastar.gif)
+
 ## Instalação
 
 ### 1. Pré-requisitos

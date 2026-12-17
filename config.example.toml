@@ -5,17 +5,17 @@
 
 [grid]
 # Tamanho da grade usada para redimensionar e posicionar as janelas.
-columns = 6
-rows = 6
+columns = 8
+rows = 8
 # Quando a janela já está no mínimo (1 célula, ou o menor tamanho que o
 # programa aceita), a próxima redução faz ela ocupar a largura (ou altura) toda.
 cycle = true
 
 [gaps]
 # Espaço, em pixels, entre uma janela e outra.
-inner = 8
+inner = 10
 # Espaço entre as janelas e a borda do monitor (vale para os 4 lados)...
-outer = 8
+outer = 10
 # ...ou defina cada lado separadamente (opcional):
 # top = 8
 # bottom = 8
@@ -45,7 +45,7 @@ enabled = true
 # "master-stack" | "columns" | "rows" | "grid"
 layout = "master-stack"
 # Largura (em colunas da grade) da janela principal no layout master-stack.
-master_columns = 3
+master_columns = 4
 # Espera (ms) após abrir/fechar uma janela antes de reorganizar.
 delay_ms = 120
 # Janelas que nunca entram no auto-tiling (WM_CLASS, veja com: xprop WM_CLASS).

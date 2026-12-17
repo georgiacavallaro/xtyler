@@ -323,6 +323,10 @@ impl Daemon {
                     if p.atom == a._XTYLER_COMMAND {
                         if let Some(cmd) = self.t.x.take_command()? {
                             debug!("comando recebido: {cmd}");
+                            if cmd == crate::service::QUIT {
+                                eprintln!("xtyler: daemon encerrado a pedido (xtyler stop)");
+                                std::process::exit(0);
+                            }
                             match Action::parse(&cmd) {
                                 Ok(action) => {
                                     if let Err(e) = self.run_action(action) {

@@ -129,4 +129,6 @@ reload_daemon
 echo
 echo "${#names[@]} atalhos cadastrados no Cinnamon (comando: $XTYLER)."
 echo "Eles aparecem em Configurações › Teclado › Atalhos › Atalhos personalizados."
-echo "Deixe o daemon rodando para o auto-tiling: $XTYLER daemon"
+echo "Para o auto-tiling, deixe o daemon rodando em segundo plano:"
+echo "  \"$XTYLER\" autostart   (inicia junto com a sessão)"
+echo "  \"$XTYLER\" start       (inicia agora)"

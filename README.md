@@ -67,28 +67,32 @@ scripts/cinnamon-instalar-atalhos.sh
 **Em outros ambientes** (Openbox, Xfce…), não precisa fazer nada: o daemon
 captura os atalhos sozinho.
 
-### 4. Iniciar junto com a sessão
+### 4. Deixar rodando em segundo plano
+
+O daemon (auto-tiling, arraste com o mouse e, fora do Cinnamon, os atalhos)
+roda em segundo plano. Para ele iniciar sozinho sempre que você entrar na
+sessão:
 
 ```bash
-mkdir -p ~/.config/autostart && cp contrib/xtyler.desktop ~/.config/autostart/
+xtyler autostart
 ```
 
-Na próxima vez que entrar na sessão, o daemon (auto-tiling e, fora do
-Cinnamon, os atalhos) sobe sozinho. Para começar agora, sem sair da sessão:
+Para iniciar agora, sem sair da sessão (pode fechar o terminal depois):
 
 ```bash
-xtyler daemon &
+xtyler start
 ```
+
+`xtyler status` mostra se ele está rodando; `xtyler stop` encerra e
+`xtyler restart` reinicia. O log fica em `~/.cache/xtyler/daemon.log`.
 
 ### Atualizar
 
 Dentro da pasta `xtyler`:
 
 ```bash
-git pull && cargo install --path .
+git pull && cargo install --path . && xtyler restart
 ```
-
-Depois, reinicie o daemon (ou saia e entre na sessão de novo).
 
 ### Desinstalar
 
@@ -101,7 +105,7 @@ scripts/cinnamon-liberar-atalhos.sh --restaurar
 ```
 
 ```bash
-rm -f ~/.config/autostart/xtyler.desktop && cargo uninstall xtyler
+xtyler stop; xtyler autostart --remover; cargo uninstall xtyler
 ```
 
 Os dois primeiros só são necessários no Cinnamon (devolvem os atalhos
@@ -119,12 +123,12 @@ o auto-tiling e os atalhos. Sem o arquivo, valem os padrões de
 
 ```toml
 [grid]
-columns = 6
-rows = 6
+columns = 8
+rows = 8
 
 [gaps]
-inner = 8    # entre janelas
-outer = 8    # entre as janelas e a borda do monitor
+inner = 10   # entre janelas
+outer = 10   # entre as janelas e a borda do monitor
 # top = 8 / bottom = 8 / left = 8 / right = 8   (por lado, opcional)
 
 [autotile]
@@ -158,7 +162,10 @@ rodando (com ele aberto, os atalhos repassam os comandos para ele).
 ## Comandos
 
 ```
-xtyler daemon                       atalhos + auto-tiling
+xtyler start | stop | restart        daemon em segundo plano (atalhos + auto-tiling)
+xtyler status                       o daemon está rodando? inicia com a sessão?
+xtyler autostart [--remover]        inicia (ou não) o daemon junto com a sessão
+xtyler daemon                       roda o daemon neste terminal, mostrando o log
 xtyler shrink-left|right|up|down    reduz uma célula (a borda oposta anda na direção)
 xtyler grow-left|right|up|down      aumenta uma célula (a borda do lado anda na direção)
 xtyler move-left|right|up|down      move uma célula
@@ -228,7 +235,10 @@ Ficam de fora: diálogos, janelas minimizadas, em tela cheia, fixas em todas as
   `use_workarea = false` e compense o painel com `gaps.top`/`gaps.bottom`.
 - **Terminal não encosta exatamente na borda**: terminais só mudam de tamanho
   em múltiplos do tamanho do caractere; pode sobrar alguns pixels.
-- **Diagnóstico**: `XTYLER_DEBUG=1 xtyler daemon` mostra atalhos e comandos
+- **O auto-tiling parou**: veja `xtyler status`; se o daemon não estiver
+  rodando, `xtyler start`. O log fica em `~/.cache/xtyler/daemon.log`.
+- **Diagnóstico**: `xtyler stop` e depois `XTYLER_DEBUG=1 xtyler daemon`
+  mostra no terminal os atalhos e comandos
   recebidos.
 
 ## Licença

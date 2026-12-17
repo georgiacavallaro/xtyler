@@ -37,8 +37,8 @@ pub struct GridConfig {
 impl Default for GridConfig {
     fn default() -> Self {
         GridConfig {
-            columns: 6,
-            rows: 6,
+            columns: 8,
+            rows: 8,
             cycle: true,
         }
     }
@@ -60,8 +60,8 @@ pub struct GapsConfig {
 impl Default for GapsConfig {
     fn default() -> Self {
         GapsConfig {
-            inner: 8,
-            outer: 8,
+            inner: 10,
+            outer: 10,
             top: None,
             bottom: None,
             left: None,
@@ -142,7 +142,7 @@ impl Default for AutotileConfig {
         AutotileConfig {
             enabled: true,
             layout: Layout::MasterStack,
-            master_columns: 3,
+            master_columns: 4,
             delay_ms: 120,
             exclude: vec![],
         }

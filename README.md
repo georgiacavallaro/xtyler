@@ -64,13 +64,8 @@ O programa fica em `~/.cargo/bin/xtyler`.
 scripts/cinnamon-instalar-atalhos.sh
 ```
 
-**Em outros ambientes** (Openbox, Xfce…), o próprio daemon captura os
-atalhos: crie a configuração e mude `grab_keys` para `true` na seção
-`[daemon]`:
-
-```bash
-xtyler init-config && sed -i 's/^grab_keys = false/grab_keys = true/' ~/.config/xtyler/config.toml
-```
+**Em outros ambientes** (Openbox, Xfce…), não precisa fazer nada: o daemon
+captura os atalhos sozinho.
 
 ### 4. Deixar rodando em segundo plano
 

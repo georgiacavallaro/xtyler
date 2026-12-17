@@ -37,6 +37,10 @@ use_workarea = true
 # mover) fica onde você colocou e as outras ocupam o espaço que sobra ao lado.
 # Ao ligar, a janela ativa também fica como está. "retile" esquece os ajustes
 # e volta ao layout abaixo.
+#
+# Com o mouse: arrastar uma janela e soltar sobre outra troca as duas de
+# lugar; soltar fora faz ela voltar ao lugar; redimensionar pela borda faz as
+# outras se adaptarem.
 enabled = true
 # "master-stack" | "columns" | "rows" | "grid"
 layout = "master-stack"
@@ -52,7 +56,7 @@ exclude = ["Plank", "Conky", "Cinnamon-settings.py"]
 # false: os atalhos ficam cadastrados no próprio Cinnamon, que chama
 # "xtyler <ação>" (recomendado no Cinnamon: veja
 # scripts/cinnamon-instalar-atalhos.sh, que muda isto automaticamente).
-grab_keys = false
+grab_keys = true
 
 # Grade diferente por monitor (nome como aparece em: xrandr --listmonitors).
 # [monitors."HDMI-1"]

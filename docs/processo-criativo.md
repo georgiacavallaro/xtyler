@@ -90,15 +90,35 @@ soltar:
 - se caiu num lugar vazio, **volta para onde estava**;
 - se foi redimensionada com o mouse, **encaixa na grade** e fica fixa.
 
-## 7. O susto (que não era bug)
+## 7. O susto que virou aprendizado
+
+Depois do arraste, parecia que tudo tinha quebrado de uma vez:
 
 > "O auto tiling voltou com aquele problema… só retrocedemos."
 
-O log mostrou só comandos `retile`. Era o atalho **Super+T** (reorganizar)
-sendo usado no lugar de **Super+Shift+T** (ligar/desligar o auto-tiling). Nas
-palavras da própria Georgia: *"o problema realmente era a peça atrás do
-teclado"*. Tudo voltou como estava, e o veredito foi: *"impecável, amei
-mesmo, de verdade!"*.
+Na hora, o Claude reagiu adicionando código: uma notificação na tela para
+mostrar quando o auto-tiling ligava e desligava. A Georgia interrompeu e
+pediu para **desfazer**. Antes de mexer em mais coisa, ela quis entender o
+que tinha acontecido.
+
+Indo atrás, ela mesma achou a causa: tinha apertado **Super+T** (reorganizar
+as janelas) no lugar de **Super+Shift+T** (ligar/desligar o auto-tiling). O
+log, que só mostrava comandos `retile`, confirmou. Não havia bug nenhum.
+
+As decisões da Georgia nesse momento deixaram três aprendizados:
+
+- **Investigar antes de consertar.** Uma "regressão" pode ser um passo
+  diferente de quem está usando. Conferir o que foi feito é mais rápido do
+  que reescrever código.
+- **Não acrescentar recursos no susto.** A notificação resolveria um
+  problema que não existia e ainda poluiria a tela. Desfazer foi a escolha
+  certa.
+- **Atalhos parecidos se confundem.** Super+T e Super+Shift+T ficam a um
+  dedo de distância e fazem coisas bem diferentes. Vale lembrar disso ao
+  desenhar e documentar os atalhos.
+
+Com a dúvida resolvida, o veredito foi: *"impecável, amei mesmo, de
+verdade!"*.
 
 ## 8. Do computador da Georgia para o mundo
 
@@ -168,6 +188,9 @@ amarelo-gema e laranja, num fundo cinza-claro. Isso entrou pelo **PR #5**.
   fica fixa") vieram de alguém dizendo *"isso está estranho"*.
 - **Os logs contam a verdade.** O primeiro toque perdido e o "auto-tiling
   quebrado" só foram entendidos olhando o log do daemon.
+- **Entender antes de mexer.** No susto do item 7, a melhor decisão foi
+  desfazer a mudança apressada e investigar. O problema estava no atalho
+  apertado, não no código.
 - **Testar no ambiente real.** Uma imitação do `gsettings` deixou passar um
   erro que o de verdade pegou na hora.
 - **Familiar não é o mesmo que próprio.** O primeiro logo era bonito, mas

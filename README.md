@@ -64,8 +64,13 @@ O programa fica em `~/.cargo/bin/xtyler`.
 scripts/cinnamon-instalar-atalhos.sh
 ```
 
-**Em outros ambientes** (Openbox, Xfce…), não precisa fazer nada: o daemon
-captura os atalhos sozinho.
+**Em outros ambientes** (Openbox, Xfce…), o próprio daemon captura os
+atalhos: crie a configuração e mude `grab_keys` para `true` na seção
+`[daemon]`:
+
+```bash
+xtyler init-config && sed -i 's/^grab_keys = false/grab_keys = true/' ~/.config/xtyler/config.toml
+```
 
 ### 4. Deixar rodando em segundo plano
 
@@ -123,12 +128,12 @@ o auto-tiling e os atalhos. Sem o arquivo, valem os padrões de
 
 ```toml
 [grid]
-columns = 6
-rows = 6
+columns = 8
+rows = 8
 
 [gaps]
-inner = 8    # entre janelas
-outer = 8    # entre as janelas e a borda do monitor
+inner = 10   # entre janelas
+outer = 10   # entre as janelas e a borda do monitor
 # top = 8 / bottom = 8 / left = 8 / right = 8   (por lado, opcional)
 
 [autotile]

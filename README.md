@@ -1,4 +1,15 @@
-# xtyler
+<p align="center"><img src="assets/xtyler.svg" width="112" alt="xtyler"></p>
+
+<h1 align="center">xtyler</h1>
+
+<p align="center"><b>Tiling em grade para X11, com atalhos que reduzem e aumentam a janela uma célula por vez.</b></p>
+
+<p align="center">
+  <a href="#instalação">Instalação</a> ·
+  <a href="#configuração">Configuração</a> ·
+  <a href="#atalhos-padrão">Atalhos</a> ·
+  <a href="LICENSE">Licença MIT</a>
+</p>
 
 Tiling em grade para X11, escrito em Rust. Feito para o Linux Mint Cinnamon
 (Muffin), mas funciona com qualquer gerenciador de janelas compatível com EWMH
